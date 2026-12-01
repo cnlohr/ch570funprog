@@ -543,7 +543,7 @@
       "gencad": "",
       "idf": "",
       "netlist": "",
-      "plot": "ch570funprogwithuart-revC",
+      "plot": "ch570funprogwithuart-revD",
       "pos_files": "ch570funprog-revA",
       "specctra_dsn": "",
       "step": "",
@@ -558,7 +558,7 @@
       "method": 0,
       "sort_order": 0
     },
-    "bom_export_filename": "ch570funprogwithuart-revC/${PROJECTNAME}.csv",
+    "bom_export_filename": "ch570funprogwithuart-revD/${PROJECTNAME}.csv",
     "bom_fmt_presets": [],
     "bom_fmt_settings": {
       "field_delimiter": ",",
