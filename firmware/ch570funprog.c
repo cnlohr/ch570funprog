@@ -426,9 +426,12 @@ static __attribute__((noreturn)) void processLoop()
 
 				didnak = 0;
 			}
-			__enable_irq();
+			else
+			{
+				scratch_return = 1;
+			}
 			usb_pending = 0;
-			scratch_return = 1;
+			__enable_irq();
 		}
 
 		// To service interrupt endpoint
