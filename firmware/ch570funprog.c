@@ -57,6 +57,25 @@ void enable_uart(uint8_t on);
 // #define UART_DTR_PIN
 #include "uart_cdc.h"
 
+
+void VendorCommand( const char * buffer, int len )
+{
+	if( len > 1 && (buffer[0] == 'u' || buffer[0] == 'U') )
+	{
+		if( buffer[1] == '0' ) enable_uart(0);
+		else if( buffer[1] == '1' ) enable_uart(1);
+
+		if( buffer[0] == 'U' ) update_storage( uart_enabled );
+	}
+	else if( len > 1 && ( buffer[0] == 'D' || buffer[0] == 'd' ) )
+	{
+		// Force raw SWDIO mode.
+		ConfigureIOForRVSWIO( &state );
+		SetProtocolSpeed( &state, buffer[1] - '0' );
+		state.opmode = 1;
+	}
+}
+
 #if (defined(USB_SERIAL_DEBUG) && USB_SERIAL_DEBUG) || FUNCONF_USE_USBPRINTF
 int _write(int fd, const char *buf, int size)
 {
