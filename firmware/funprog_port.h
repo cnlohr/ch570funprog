@@ -31,15 +31,6 @@ void EnableMCO( int use_apll, int sdm0, int sdm1, int sdm2, int odiv )
 	return;
 }
 
-void VendorCommand( const char * buffer, int len )
-{
-	if( len > 1 && (buffer[0] == 'u' || buffer[0] == 'U') )
-	{
-		if( buffer[1] == '0' ) enable_uart(0);
-		else if( buffer[1] == '1' ) enable_uart(1);
-
-		if( buffer[0] == 'U' ) update_storage( uart_enabled );
-	}
-}
+void VendorCommand( const char * buffer, int len ); //Forward declaration
 
 #endif

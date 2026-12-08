@@ -5,7 +5,7 @@
 #define _BITBANG_RVSWDIO_CH570_H
 
 #if FUNCONF_SYSTEM_CORE_CLOCK == 60000000
-#define SWDIO_T1 3
+#define SWDIO_T1 2
 #define SWDIO_T2 4
 #define SWDIO_T3 5
 #define SWDIO_T4 6
@@ -16,7 +16,7 @@
 #define SWD_T3 12
 #define SWD_T4 1
 #elif FUNCONF_SYSTEM_CORE_CLOCK == 100000000
-#define SWDIO_T1 5
+#define SWDIO_T1 4
 #define SWDIO_T2 7
 #define SWDIO_T3 8
 #define SWDIO_T4 10
@@ -39,7 +39,7 @@ static inline void Delay_Tiny_Inline( int n ) {
 	asm volatile( "\
 		1: \
 		c.addi %[n], -1\n\
-		c.bnez %[n], 1b" : [n]"+r"(n) );
+		c.bnez %[n], 1b" : [n]"+cr"(n) );
 }
 
 static inline void Send1BitSWIO(struct SWIOState * state)
@@ -66,13 +66,15 @@ static inline void Send0BitSWIO(struct SWIOState * state)
 static inline int ReadBitSWIO(struct SWIOState * state)
 {
 	R32_PA_CLR = PIN_SWD_MASK;
-	Delay_Tiny_Inline( SWDIO_T1 ); // valid 1-8 (was 2)
+	Delay_Tiny_Inline( SWDIO_T1 ); // valid 1-7 is 2.
+	if( state->protocol_speed == 3 ) R32_PA_SET = PIN_SWD_MASK; // Glitch line high
 	R32_PA_DIR &= ~PIN_SWD_MASK;
 	Delay_Tiny_Inline( SWDIO_T3 ); // valid 1-8 (was 5)
 	int r = !!(R32_PA_PIN&PIN_SWD_MASK);
 	R32_PA_SET = PIN_SWD_MASK;
 	Delay_Tiny_Inline( SWDIO_T5 );
 	R32_PA_DIR |= PIN_SWD_MASK;
+	if( state->protocol_speed == 3 ) Delay_Tiny_Inline( SWDIO_T1 );
 	return r;
 }
 
@@ -429,6 +431,7 @@ static void SetProtocolSpeed( struct SWIOState * state, enum ProtocolSpeed speed
 			state->t1coeff = SWD_T2;
 			break;
 
+		case PROTOCOL_SPEED_CUSTOM:
 		case PROTOCOL_SPEED_LOW:
 			state->t1coeff = SWD_T3;
 			break;
