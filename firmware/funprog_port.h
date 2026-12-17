@@ -14,7 +14,8 @@
                         funDigitalWrite( PIN_TARGETPOWER, POWER_ON_POLARITY );} while(0)
 
 #define POWER_ON do {funPinMode( PIN_TARGETPOWER, PIN_TARGETPOWER_MODE ); \
-                     funDigitalWrite( PIN_TARGETPOWER, POWER_ON_POLARITY );} while(0)
+                     funDigitalWrite( PIN_TARGETPOWER, POWER_ON_POLARITY ); \
+                     funDigitalWrite( PIN_SWD, 0 );} while(0)
 
 #define POWER_OFF funDigitalWrite( PIN_TARGETPOWER, POWER_OFF_POLARITY )
 
