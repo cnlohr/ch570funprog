@@ -16,7 +16,8 @@
 #define POWER_ON do {funPinMode( PIN_TARGETPOWER, PIN_TARGETPOWER_MODE ); \
                      funDigitalWrite( PIN_TARGETPOWER, POWER_ON_POLARITY );} while(0)
 
-#define POWER_OFF funDigitalWrite( PIN_TARGETPOWER, POWER_OFF_POLARITY )
+#define POWER_OFF do {funDigitalWrite( PIN_TARGETPOWER, POWER_OFF_POLARITY ); \
+                      funDigitalWrite( PIN_SWD, 0 );} while(0)
 
 #define DELAY_MS(n) Delay_Ms(n)
 #define DELAY_US(n) Delay_Us(n)
@@ -32,5 +33,9 @@ void EnableMCO( int use_apll, int sdm0, int sdm1, int sdm2, int odiv )
 }
 
 void VendorCommand( const char * buffer, int len ); //Forward declaration
+
+static void ExitProgrammer()
+{
+}
 
 #endif
