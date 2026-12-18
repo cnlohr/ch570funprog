@@ -34,4 +34,8 @@ void EnableMCO( int use_apll, int sdm0, int sdm1, int sdm2, int odiv )
 
 void VendorCommand( const char * buffer, int len ); //Forward declaration
 
+static void ExitProgrammer()
+{
+}
+
 #endif

@@ -417,7 +417,8 @@ static __attribute__((noreturn)) void processLoop()
 		{
 			scratch_return = 0;
 			//printf( "+%02x %02x %02x %02x %02x\n", scratch[0], scratch[1], scratch[2], scratch[3], scratch[4] );
-			HandleCommandBuffer( scratch, sizeof(scratch)-1, retbuff, sizeof(retbuff)-1 );
+			int cmd_ret = HandleCommandBuffer( scratch+1, sizeof(scratch)-1, retbuff+1, sizeof(retbuff)-1 );
+      retbuff[0] = cmd_ret;
 			//printf( "-%02x %02x %02x %02x %02x\n", scratch[0], scratch[1], scratch[2], scratch[3], scratch[4] );
 
 			__disable_irq();

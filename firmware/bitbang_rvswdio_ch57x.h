@@ -11,10 +11,10 @@
 #define SWDIO_T4 6
 #define SWDIO_T5 12
 #define SWDIO_T6 15
-#define SWD_T1 4
-#define SWD_T2 8
+#define SWD_T1 3
+#define SWD_T2 6
 #define SWD_T3 12
-#define SWD_T4 1
+#define SWD_T4 2
 #elif FUNCONF_SYSTEM_CORE_CLOCK == 100000000
 #define SWDIO_T1 4
 #define SWDIO_T2 7
@@ -23,10 +23,10 @@
 #define SWDIO_T5 20
 #define SWDIO_T6 24
 // #define SWD_DELAY ADD_N_NOPS( 10 );
-#define SWD_T1 7
-#define SWD_T2 15
+#define SWD_T1 5
+#define SWD_T2 10
 #define SWD_T3 20
-#define SWD_T4 2
+#define SWD_T4 3
 #endif
 
 #define GPIO_SetBitsMask(pin)             (*(&R32_PA_SET ) =  ((pin)))
@@ -39,7 +39,7 @@ static inline void Delay_Tiny_Inline( int n ) {
 	asm volatile( "\
 		1: \
 		c.addi %[n], -1\n\
-		c.bnez %[n], 1b" : [n]"+cr"(n) );
+		bnez %[n], 1b" : [n]"+cr"(n) );
 }
 
 static inline void Send1BitSWIO(struct SWIOState * state)
@@ -136,19 +136,19 @@ static int ReadBitRVSWD( struct SWIOState * state )
 	return r;
 }
 
-static void SWDStop( struct SWIOState * state )
+IRAM static void SWDStop( struct SWIOState * state )
 {
 	funDigitalWriteMask( PIN_SWC_MASK, 0 );
-	Delay_Tiny_Inline(SWD_T4);
+	Delay_Tiny_Inline(SWD_T3);
 	funDigitalWriteMask( PIN_SWD_MASK, 0 );
 	// funPinMode( PIN_SWD_MASK, GPIO_CFGLR_OUT_50Mhz_PP );
 	// *(&R32_PA_PD_DRV)  |= PIN_SWD_MASK;
 	*(&R32_PA_DIR )    |= PIN_SWD_MASK;
 
-	Delay_Tiny_Inline(SWD_T4);
+	Delay_Tiny_Inline(SWD_T3);
 	funDigitalWriteMask( PIN_SWC_MASK, 1 );
 
-	Delay_Tiny_Inline(SWD_T4);
+	Delay_Tiny_Inline(SWD_T3);
 	funDigitalWriteMask( PIN_SWD_MASK, 1 );
 
 	Delay_Us(2); // Sometimes 2 is too short.
@@ -405,9 +405,9 @@ void ConfigureIOForRVSWD( struct SWIOState * state )
 	if( uart_enabled ) return;
 #endif
 	funDigitalWrite( PIN_SWC, 1 );
-	funPinMode( PIN_SWC, GPIO_CFGLR_OUT_10Mhz_PP );
+	funPinMode( PIN_SWC, GPIO_ModeOut_PP_20mA );
 	funDigitalWrite( PIN_SWD, 1 );
-	funPinMode( PIN_SWD, GPIO_CFGLR_OUT_10Mhz_PP );
+	funPinMode( PIN_SWD, GPIO_ModeOut_PP_20mA );
 }
 
 void ConfigureIOForRVSWIO( struct SWIOState * state )
@@ -416,7 +416,7 @@ void ConfigureIOForRVSWIO( struct SWIOState * state )
 	if( uart_enabled ) return;
 #endif
 	funDigitalWrite( PIN_SWD, 1 );
-	funPinMode( PIN_SWD, GPIO_CFGLR_OUT_10Mhz_PP );
+	funPinMode( PIN_SWD, GPIO_ModeOut_PP_20mA );
 }
 
 static void SetProtocolSpeed( struct SWIOState * state, enum ProtocolSpeed speed )
