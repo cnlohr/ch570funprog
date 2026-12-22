@@ -1,6 +1,8 @@
 #ifndef FUNPROG_PORT_H
 #define FUNPROG_PORT_H
 
+#define FUNPROG_BUFFER_NEED_ALIGN 1
+
 #if DEBUG_PRINT
 #define FUN_PRINTF_DEBUG(format, args...) printf(format, ##args)
 #else

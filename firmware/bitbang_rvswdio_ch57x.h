@@ -59,7 +59,7 @@ static inline void Send0BitSWIO(struct SWIOState * state)
 	R32_PA_DIR |= PIN_SWD_MASK;
 	R32_PA_CLR = PIN_SWD_MASK;
 	Delay_Tiny_Inline( SWDIO_T6 ); // Valid 9 (500ns) .. 40 (2us)
-	R32_PA_SET = PIN_SWD_MASK;	
+	R32_PA_SET = PIN_SWD_MASK;
 	Delay_Tiny_Inline( SWDIO_T4 ); // Valid 2+
 }
 
