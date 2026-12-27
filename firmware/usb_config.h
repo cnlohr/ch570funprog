@@ -36,9 +36,9 @@ static const uint8_t device_descriptor[] = {
 	18, //bLength - Length of this descriptor
 	1,  //bDescriptorType - Type (Device)
 	0x01, 0x01, //bcdUSB - The highest USB spec version this device supports (USB1.1)
-	0x03, //bDeviceClass - Device Class
-	0x00, //bDeviceSubClass - Device Subclass (Subclass = 0 = "None")
-	0x00, //bDeviceProtocol - Device Protocol  (00 = use config descriptor)
+	0xEF, //bDeviceClass - Device Class
+	0x02, //bDeviceSubClass - Device Subclass (Subclass = 0 = "None")
+	0x01, //bDeviceProtocol - Device Protocol  (00 = use config descriptor), 1: IAD
 	64, //bMaxPacketSize - Max packet size for EP0
 	(uint8_t)(FUSB_USB_VID), (uint8_t)(FUSB_USB_VID >> 8), //idVendor - ID Vendor
 	(uint8_t)(FUSB_USB_PID), (uint8_t)(FUSB_USB_PID >> 8), //idProduct - ID Product
@@ -54,7 +54,7 @@ static const uint8_t HIDAPIRepDesc[ ] =
 {
 	HID_USAGE_PAGE ( 0xff ), // Vendor-defined page.
 	HID_USAGE      ( 0x00 ),
-	HID_REPORT_SIZE ( 64 ),
+	HID_REPORT_SIZE ( 8 ),
 	HID_COLLECTION( HID_COLLECTION_APPLICATION ),
 		HID_REPORT_COUNT( 8 ),
 		HID_USAGE( 0x01 ),
@@ -104,12 +104,21 @@ static const uint8_t config_descriptor[ ] =
     /* Configuration Descriptor */
     0x09,                                                   // bLength
     0x02,                                                   // bDescriptorType
-    0x5c, 0x00,                                             // wTotalLength
+    0x64, 0x00,                                             // wTotalLength
     0x03,                                                   // bNumInterfaces (3)
     0x01,                                                   // bConfigurationValue
     0x00,                                                   // iConfiguration
     0xA0,                                                   // bmAttributes: Bus Powered; Remote Wakeup
     0x32,                                                   // MaxPower: 100mA
+
+    0x08,       // bLength
+    0x0B,       // bDescriptorType: Interface Association
+    0x00,       // bFirstInterface
+    0x02,       // bInterfaceCount
+    0x02,       // bFunctionClass: CDC
+    0x02,       // bFunctionSubClass: ACM
+    0x01,       // bFunctionProtocol
+    0x00,       // iFunction
 
     0x09,        // bLength
     0x04,        // bDescriptorType - Interface
@@ -249,7 +258,7 @@ const static struct descriptor_list_struct {
 	// interface number // 2200 for hid descriptors.
 	{0x00022200, HIDAPIRepDesc, sizeof(HIDAPIRepDesc)},
 
-	{0x00022100, config_descriptor + 76, 9 }, // Not sure why, this seems to be useful for Windows + Android.
+	{0x00022100, config_descriptor + 84, 9 }, // Not sure why, this seems to be useful for Windows + Android.
 
 	{0x00000300, (const uint8_t *)&string0, 4},
 	{0x04090301, (const uint8_t *)&string1, string1.bLength},
