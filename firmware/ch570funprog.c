@@ -3,22 +3,9 @@
 #include <string.h>
 #include "fsusb.h"
 #include "flash_storage.h"
-
-#define PIN_SWD              PA2
-#define PIN_SWC              PA3
-
-#define PIN_SWD_MASK         (1<<2)
-#define PIN_SWC_MASK         (1<<3)
-
-#define LED                  PA7
-#define LED_ON_POLARITY      0
-#define PIN_TARGETPOWER      PA7
-
-#define POWER_ON_POLARITY    0
-#define POWER_OFF_POLARITY   1
-#define PIN_TARGETPOWER_MODE GPIO_CFGLR_OUT_10Mhz_PP
-
-#define USB_SERIAL_DEBUG     1
+#include "funconfig.h"
+#include "DAP_config.h"
+#include "DAP.h"
 
 // Allow reading and writing to the scratchpad via HID control messages.
 // Can we make them smaller? We have maximum allowed size in the descriptor of 264 bytes
@@ -29,6 +16,7 @@ __attribute__ ((aligned(4))) uint8_t retbuff[268];
 volatile uint32_t usb_pending = 0;
 volatile uint32_t scratch_return = 0;
 volatile uint32_t millis_cnt = 0;
+volatile static uint32_t received = 0;
 
 int doreboot = 0;
 uint32_t rebootat = 0;
@@ -207,10 +195,9 @@ void HandleDataOut( struct _USBState *ctx, int endp, uint8_t *data, int len )
 			}
 		}
 	}
-
-	if( endp == 2 )
+	else if ( endp == 2 )
 	{
-		if( uart_enabled )
+		if ( uart_enabled )
 		{
 			if( cdc.tx_stop )
 			{
@@ -245,6 +232,26 @@ void HandleDataOut( struct _USBState *ctx, int endp, uint8_t *data, int len )
 			}
 			cdc.tx_remain += USBFS->RX_LEN;
 		}
+	}
+	else if ( endp == EP_DAP_RECV )
+	{
+
+		if ( received )
+		{
+			USBFS_SendNAK( EP_DAP_RECV, 0 );
+			return;
+		}
+
+		if ( data[0] == ID_DAP_TransferAbort )
+		{
+			DAP_TransferAbort = 1;
+			USBFS_SendNAK( EP_DAP_RECV, 0 );
+			return;
+		}
+
+		memcpy( scratch, data, len );
+
+		received = true;
 	}
 }
 
@@ -369,18 +376,33 @@ void HandleHidUserReportOutComplete( struct _USBState * ctx )
 	return;
 }
 
-__USBFS_FUN_ATTRIBUTE
 void process_cdc()
 {
 	uart_process_tx( &cdc );
 	uart_process_rx( &cdc );
 }
 
+static void dap_process( void )
+{
+	if ( !received ) return;
+
+	if ( USBFSCTX.endpoints[EP_DAP_SEND].busy ) return;
+
+	void *const resp = (void *)USBFSCTX.ep_buffers[EP_DAP_SEND];
+
+	const uint32_t sz = DAP_ProcessCommand( scratch, resp );
+	const size_t length = sz & 0xFFFF;
+
+	received = false;
+
+	(void)USBFS_SendEndpointNEW( EP_DAP_SEND, resp, length, false );
+}
+
 // Can work without this attribute (without being in RAM)
 // This frees ~4K of RAM, but maybe makes process slower(?)
 // Needs testing, currently leaving it like this. Preliminary testing shows negligible difference
 // 240K flashed to CH570 is 14.6s vs 16.6s
-__USBFS_FUN_ATTRIBUTE
+// __USBFS_FUN_ATTRIBUTE
 static __attribute__((noreturn)) void processLoop()
 {
 	while(1)
@@ -463,7 +485,9 @@ static __attribute__((noreturn)) void processLoop()
 			USBFS_SendEndpoint( USB_EP_TX, 8 /* data length */ );
 		}
 
-		if( uart_enabled && tty_opened ) process_cdc();
+		if ( uart_enabled && tty_opened ) process_cdc();
+
+		dap_process();
 	}
 }
 
@@ -567,8 +591,9 @@ int main()
 
 	USBFSSetup();
 
+	DAP_Setup();
+
 	funDigitalWrite( LED, LED_ON_POLARITY );
 
 	processLoop();
 }
-

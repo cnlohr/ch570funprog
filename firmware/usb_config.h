@@ -4,11 +4,16 @@
 #include "funconfig.h"
 #include "ch32fun.h"
 
-#define FUSB_BUFFERS_NUMBER   5 // Number of EP buffers (one for EP0, one per each IN/OUT, two for double)
+#define EP_DAP_RECV 6
+#define EP_DAP_SEND 7
+
+#define FUSB_BUFFERS_NUMBER   8 // Number of EP buffers (one for EP0, one per each IN/OUT, two for double)
 #define FUSB_EP1_MODE         USBFS_EP_MODE_TX // IN
 #define FUSB_EP2_MODE         USBFS_EP_MODE_RX // OUT
 #define FUSB_EP3_MODE         USBFS_EP_MODE_TX // IN
 #define FUSB_EP5_MODE         USBFS_EP_MODE_TX // IN
+#define FUSB_EP6_MODE         USBFS_EP_MODE_RX // OUT
+#define FUSB_EP7_MODE         USBFS_EP_MODE_TX // IN
 
 #define USB_EP_TX             5
 
@@ -30,12 +35,13 @@
 #define FUSB_STR_MANUFACTURER u"ch32fun"
 #define FUSB_STR_PRODUCT      u"ch570 funprog"
 #define FUSB_STR_SERIAL       u"007"
+#define STR_INTERFACE         u"CMSIS-DAP"
 
 //Taken from http://www.usbmadesimple.co.uk/ums_ms_desc_dev.htm
 static const uint8_t device_descriptor[] = {
 	18, //bLength - Length of this descriptor
 	1,  //bDescriptorType - Type (Device)
-	0x01, 0x01, //bcdUSB - The highest USB spec version this device supports (USB1.1)
+	0x01, 0x02, //bcdUSB - The highest USB spec version this device supports (USB2.1)
 	0xEF, //bDeviceClass - Device Class
 	0x02, //bDeviceSubClass - Device Subclass (Subclass = 0 = "None")
 	0x01, //bDeviceProtocol - Device Protocol  (00 = use config descriptor), 1: IAD
@@ -104,8 +110,8 @@ static const uint8_t config_descriptor[ ] =
     /* Configuration Descriptor */
     0x09,                                                   // bLength
     0x02,                                                   // bDescriptorType
-    0x64, 0x00,                                             // wTotalLength
-    0x03,                                                   // bNumInterfaces (3)
+    0x7b, 0x00,                                             // wTotalLength
+    0x04,                                                   // bNumInterfaces
     0x01,                                                   // bConfigurationValue
     0x00,                                                   // iConfiguration
     0xA0,                                                   // bmAttributes: Bus Powered; Remote Wakeup
@@ -218,6 +224,34 @@ static const uint8_t config_descriptor[ ] =
     0x03,                                                   // bmAttributes
     0x08, 0x00,                                             // wMaxPacketSize
     0xff,                                                   // bInterval: 255mS
+
+    // Interface 3: CMSIS-DAP v2
+    0x09, 0x04,
+    0x03,        // bInterfaceNumber
+    0x00,        // bAlternateSetting
+    0x02,        // bNumEndpoints
+    0xFF,        // bInterfaceClass: vendor
+    0x00,        // bInterfaceSubClass
+    0x00,        // bInterfaceProtocol
+    0x04,        // iInterface: "CMSIS-DAP"
+
+    // DAP EP Descriptor: bulk out.
+    0x07, // bLength
+    0x05, // bDescriptorType
+    EP_DAP_RECV, // bEndpointAddress
+    0x02, // bmAttributes (BULK)
+    0x40,
+    0x00, // wMaxPacketSize
+    1,    // bInterval
+
+    // DAP EP Descriptor: bulk in.
+    0x07, // bLength
+    0x05, // bDescriptorType
+    0x80 | EP_DAP_SEND, // bEndpointAddress
+    0x02, // bmAttributes (BULK)
+    0x40,
+    0x00, // wMaxPacketSize
+    1,    // bInterval
 };
 
 struct usb_string_descriptor_struct {
@@ -245,6 +279,11 @@ const static struct usb_string_descriptor_struct string3 __attribute__((section(
 	3,
 	FUSB_STR_SERIAL
 };
+const static struct usb_string_descriptor_struct string4 __attribute__((section(".rodata"))) = {
+    sizeof(STR_INTERFACE),
+    3,
+    STR_INTERFACE,
+};
 
 // This table defines which descriptor data is sent for each specific
 // request from the host (in wValue and wIndex).
@@ -263,7 +302,8 @@ const static struct descriptor_list_struct {
 	{0x00000300, (const uint8_t *)&string0, 4},
 	{0x04090301, (const uint8_t *)&string1, string1.bLength},
 	{0x04090302, (const uint8_t *)&string2, string2.bLength},
-	{0x04090303, (const uint8_t *)&string3, string3.bLength}
+	{0x04090303, (const uint8_t *)&string3, string3.bLength},
+	{0x04090304, (const uint8_t *)&string4, sizeof(STR_INTERFACE)},
 };
 #define DESCRIPTOR_LIST_ENTRIES ((sizeof(descriptor_list))/(sizeof(struct descriptor_list_struct)) )
 
