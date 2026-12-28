@@ -391,7 +391,6 @@ void HandleHidUserReportOutComplete( struct _USBState * ctx )
 	return;
 }
 
-__USBFS_FUN_ATTRIBUTE
 static void process_cdc()
 {
 	uart_process_tx( &cdc );
