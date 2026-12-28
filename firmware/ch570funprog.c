@@ -45,6 +45,21 @@ void enable_uart(uint8_t on);
 // #define UART_DTR_PIN
 #include "uart_cdc.h"
 
+static inline void mcpy_raw(void *dst, const void *start, const void *end) {
+	__asm__ volatile (".insn r 0x0f, 0x7, 0, x0, %3, %0, %1"
+	      : "+r"(start), "+r"(dst)
+	      :  "r"(0), "r"(end)
+	      : "memory");
+}
+
+__USBFS_FUN_ATTRIBUTE
+void * fast_memcpy(void *dst, const void *src, uint32_t size)
+{
+	const uint32_t * end = src + size;
+	mcpy_raw(dst, src, (void *)end);
+
+	return dst;
+}
 
 void VendorCommand( const char * buffer, int len )
 {
@@ -76,7 +91,7 @@ int _write(int fd, const char *buf, int size)
 	if( size )
 	{
 		UEP_DMA( 3 ) = (uintptr_t)USBFSCTX.ep_buffers[3];
-		memcpy( USBFSCTX.endpoints[3].in, buf, size );
+		fast_memcpy( USBFSCTX.endpoints[3].in, buf, size );
 		UEP_CTRL_LEN( 3 ) = size;
 		UEP_CTRL_TX( 3 ) = ( UEP_CTRL_TX( 3 ) & ~USBFS_UEP_T_RES_MASK ) | USBFS_UEP_T_RES_ACK;
 		USBFSCTX.endpoints[3].busy = 1;
@@ -249,7 +264,7 @@ void HandleDataOut( struct _USBState *ctx, int endp, uint8_t *data, int len )
 			return;
 		}
 
-		memcpy( scratch, data, len );
+		fast_memcpy( scratch, data, len );
 
 		received = true;
 	}
@@ -340,7 +355,7 @@ int HandleHidUserGetReportSetup( struct _USBState * ctx, tusb_control_request_t 
 		}
 	}
 	case 0xe2: // Copy the printf debug buffer out of DMDATA0.
-		memcpy( scratch, (char*)DMDATA0, 8 );
+		fast_memcpy( scratch, (char*)DMDATA0, 8 );
 		ctx->pCtrlPayloadPtr = scratch;
 		*DMDATA0 = 0;
 		return 8;
@@ -376,12 +391,14 @@ void HandleHidUserReportOutComplete( struct _USBState * ctx )
 	return;
 }
 
-void process_cdc()
+__USBFS_FUN_ATTRIBUTE
+static void process_cdc()
 {
 	uart_process_tx( &cdc );
 	uart_process_rx( &cdc );
 }
 
+__USBFS_FUN_ATTRIBUTE
 static void dap_process( void )
 {
 	if ( !received ) return;
@@ -459,7 +476,7 @@ static __attribute__((noreturn)) void processLoop()
 				len = len >= DEF_USBD_UEP0_SIZE ? DEF_USBD_UEP0_SIZE : len;
 
 				uint8_t * ctrl0buff = CTRL0BUFF;
-				memcpy( ctrl0buff, ctx->pCtrlPayloadPtr, len );
+				fast_memcpy( ctrl0buff, ctx->pCtrlPayloadPtr, len );
 				ctx->pCtrlPayloadPtr += len;
 
 				UEP_CTRL_LEN(0) = len;
