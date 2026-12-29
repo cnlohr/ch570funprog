@@ -27,6 +27,6 @@
 #define POWER_OFF_POLARITY   1
 #define PIN_TARGETPOWER_MODE GPIO_CFGLR_OUT_10Mhz_PP
 
-#define USB_SERIAL_DEBUG     1
+#define USB_SERIAL_DEBUG     0
 
 #endif

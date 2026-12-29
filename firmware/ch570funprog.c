@@ -38,9 +38,11 @@ void enable_uart(uint8_t on);
 #if defined(HW_VERSION) && HW_VERSION==1
 #define UART_TX_PIN          PA3
 #define UART_RX_PIN          PA2
+#define UART_ALT_FUNC        0
 #else
 #define UART_TX_PIN          PA11
 #define UART_RX_PIN          PA10
+#define UART_ALT_FUNC        6
 #endif
 // #define UART_DTR_PIN
 #include "uart_cdc.h"
@@ -274,8 +276,7 @@ int HandleSetupCustom( struct _USBState *ctx, int setup_code )
 {
 	int ret = -1;
 
-	if ( ctx->USBFS_SetupReqCode == CDC_SET_LINE_CODING &&
-		 ( ctx->USBFS_SetupReqType & USB_REQ_TYP_MASK ) == USB_REQ_TYP_CLASS )
+	if ( ctx->USBFS_SetupReqType & USB_REQ_TYP_CLASS )
 	{
 		switch ( setup_code )
 		{
@@ -304,12 +305,16 @@ int HandleSetupCustom( struct _USBState *ctx, int setup_code )
 				break;
 		}
 	}
-	else if ( ( ctx->USBFS_SetupReqType & USB_REQ_TYP_MASK ) == USB_REQ_TYP_VENDOR &&
+	else if ( ( ctx->USBFS_SetupReqType & USB_REQ_TYP_VENDOR ) &&
 			  ( setup_code == MS_VENDOR_CODE ) && ( ctx->USBFS_IndexValue >> 16 ) == 7 )
 	{
 		ctx->pCtrlPayloadPtr = (uint8_t *)&msos20_descriptor;
 		int max = sizeof( msos20_descriptor );
 		return ctx->USBFS_SetupReqLen < max ? ctx->USBFS_SetupReqLen : max;
+	}
+	else if ( ctx->USBFS_SetupReqType & USB_REQ_TYP_VENDOR )
+	{
+	   VendorCommand((void *)CTRL0BUFF, 2);
 	}
 	else
 	{
@@ -519,6 +524,8 @@ void setup_uart_gpio()
 	funDigitalWrite( UART_TX_PIN, 0 );
 	funPinMode( UART_RX_PIN, GPIO_ModeIN_PU );
 	funPinMode( UART_TX_PIN, GPIO_ModeOut_PP_5mA );
+	R16_PIN_ALTERNATE_H &= ~(7 | 7 << 3);
+	R16_PIN_ALTERNATE_H |= UART_ALT_FUNC | (UART_ALT_FUNC << 3);
 #if defined(UART_DTR_PIN) && UART_DTR_PIN
 	funDigitalWrite( UART_DTR_PIN, 0 );
 	funPinMode( UART_DTR_PIN, GPIO_CFGLR_OUT_2Mhz_PP );
