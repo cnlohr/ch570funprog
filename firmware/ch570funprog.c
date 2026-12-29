@@ -273,6 +273,15 @@ void HandleDataOut( struct _USBState *ctx, int endp, uint8_t *data, int len )
 int HandleSetupCustom( struct _USBState *ctx, int setup_code )
 {
 	int ret = -1;
+
+	if ( ctx->USBFS_SetupReqType & USB_REQ_TYP_MASK == USB_REQ_TYP_VENDOR && setup_code == MS_VENDOR_CODE &&
+		 ( ctx->USBFS_IndexValue >> 16 ) == 7 )
+	{
+		ctx->pCtrlPayloadPtr = (uint8_t *)&msos20_descriptor;
+		int max = sizeof( msos20_descriptor );
+		return ctx->USBFS_SetupReqLen < max ? ctx->USBFS_SetupReqLen : max;
+	}
+
 	if ( ctx->USBFS_SetupReqType & USB_REQ_TYP_CLASS )
 	{
 		switch ( setup_code )
