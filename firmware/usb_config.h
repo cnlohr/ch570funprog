@@ -285,7 +285,7 @@ const static struct usb_string_descriptor_struct string4 __attribute__( ( sectio
 	STR_INTERFACE,
 };
 
-#define MS_VENDOR_CODE 0x20 // any value you don't already use as a bRequest
+#define MS_VENDOR_CODE 0x5D // any value you don't already use as a bRequest
 
 // clang-format off
 static const uint8_t bos_descriptor[] = {

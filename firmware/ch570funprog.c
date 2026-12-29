@@ -274,15 +274,8 @@ int HandleSetupCustom( struct _USBState *ctx, int setup_code )
 {
 	int ret = -1;
 
-	if ( ctx->USBFS_SetupReqType & USB_REQ_TYP_MASK == USB_REQ_TYP_VENDOR && setup_code == MS_VENDOR_CODE &&
-		 ( ctx->USBFS_IndexValue >> 16 ) == 7 )
-	{
-		ctx->pCtrlPayloadPtr = (uint8_t *)&msos20_descriptor;
-		int max = sizeof( msos20_descriptor );
-		return ctx->USBFS_SetupReqLen < max ? ctx->USBFS_SetupReqLen : max;
-	}
-
-	if ( ctx->USBFS_SetupReqType & USB_REQ_TYP_CLASS )
+	if ( ctx->USBFS_SetupReqCode == CDC_SET_LINE_CODING &&
+		 ( ctx->USBFS_SetupReqType & USB_REQ_TYP_MASK ) == USB_REQ_TYP_CLASS )
 	{
 		switch ( setup_code )
 		{
@@ -311,9 +304,12 @@ int HandleSetupCustom( struct _USBState *ctx, int setup_code )
 				break;
 		}
 	}
-	else if( ctx->USBFS_SetupReqType & USB_REQ_TYP_VENDOR )
+	else if ( ( ctx->USBFS_SetupReqType & USB_REQ_TYP_MASK ) == USB_REQ_TYP_VENDOR &&
+			  ( setup_code == MS_VENDOR_CODE ) && ( ctx->USBFS_IndexValue >> 16 ) == 7 )
 	{
-		// Vendor request
+		ctx->pCtrlPayloadPtr = (uint8_t *)&msos20_descriptor;
+		int max = sizeof( msos20_descriptor );
+		return ctx->USBFS_SetupReqLen < max ? ctx->USBFS_SetupReqLen : max;
 	}
 	else
 	{
