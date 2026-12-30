@@ -13,4 +13,20 @@
 #define FUNCONF_USE_UARTPRINTF    0
 #define FUNCONF_USE_USBPRINTF     0
 
+#define PIN_SWD              PA2
+#define PIN_SWC              PA3
+
+#define PIN_SWD_MASK         (1<<2)
+#define PIN_SWC_MASK         (1<<3)
+
+#define LED                  PA7
+#define LED_ON_POLARITY      0
+#define PIN_TARGETPOWER      PA7
+
+#define POWER_ON_POLARITY    0
+#define POWER_OFF_POLARITY   1
+#define PIN_TARGETPOWER_MODE GPIO_CFGLR_OUT_10Mhz_PP
+
+#define USB_SERIAL_DEBUG     0
+
 #endif

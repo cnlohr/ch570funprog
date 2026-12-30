@@ -2,7 +2,7 @@
 #define PROGRAMMER_CONFIG_H
 
 #define DEBUG_PRINT              0
-#define HW_VERSION               1
+#define HW_VERSION               2
 #define OLD_SWD_SUPPORT          1 // Support for old chips: CH32V103, CH571/3, CH582/3. Can disable to save ~400KB
 
 #define CH5xx_SUPPORT            1

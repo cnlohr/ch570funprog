@@ -3,22 +3,9 @@
 #include <string.h>
 #include "fsusb.h"
 #include "flash_storage.h"
-
-#define PIN_SWD              PA2
-#define PIN_SWC              PA3
-
-#define PIN_SWD_MASK         (1<<2)
-#define PIN_SWC_MASK         (1<<3)
-
-#define LED                  PA7
-#define LED_ON_POLARITY      0
-#define PIN_TARGETPOWER      PA7
-
-#define POWER_ON_POLARITY    0
-#define POWER_OFF_POLARITY   1
-#define PIN_TARGETPOWER_MODE GPIO_CFGLR_OUT_10Mhz_PP
-
-#define USB_SERIAL_DEBUG     1
+#include "funconfig.h"
+#include "DAP_config.h"
+#include "DAP.h"
 
 // Allow reading and writing to the scratchpad via HID control messages.
 // Can we make them smaller? We have maximum allowed size in the descriptor of 264 bytes
@@ -29,6 +16,7 @@ __attribute__ ((aligned(4))) uint8_t retbuff[268];
 volatile uint32_t usb_pending = 0;
 volatile uint32_t scratch_return = 0;
 volatile uint32_t millis_cnt = 0;
+volatile static uint32_t received = 0;
 
 int doreboot = 0;
 uint32_t rebootat = 0;
@@ -50,13 +38,30 @@ void enable_uart(uint8_t on);
 #if defined(HW_VERSION) && HW_VERSION==1
 #define UART_TX_PIN          PA3
 #define UART_RX_PIN          PA2
+#define UART_ALT_FUNC        0
 #else
 #define UART_TX_PIN          PA11
 #define UART_RX_PIN          PA10
+#define UART_ALT_FUNC        6
 #endif
 // #define UART_DTR_PIN
 #include "uart_cdc.h"
 
+static inline void mcpy_raw(void *dst, const void *start, const void *end) {
+	__asm__ volatile (".insn r 0x0f, 0x7, 0, x0, %3, %0, %1"
+	      : "+r"(start), "+r"(dst)
+	      :  "r"(0), "r"(end)
+	      : "memory");
+}
+
+__USBFS_FUN_ATTRIBUTE
+void * fast_memcpy(void *dst, const void *src, uint32_t size)
+{
+	const uint32_t * end = src + size;
+	mcpy_raw(dst, src, (void *)end);
+
+	return dst;
+}
 
 void VendorCommand( const char * buffer, int len )
 {
@@ -88,7 +93,7 @@ int _write(int fd, const char *buf, int size)
 	if( size )
 	{
 		UEP_DMA( 3 ) = (uintptr_t)USBFSCTX.ep_buffers[3];
-		memcpy( USBFSCTX.endpoints[3].in, buf, size );
+		fast_memcpy( USBFSCTX.endpoints[3].in, buf, size );
 		UEP_CTRL_LEN( 3 ) = size;
 		UEP_CTRL_TX( 3 ) = ( UEP_CTRL_TX( 3 ) & ~USBFS_UEP_T_RES_MASK ) | USBFS_UEP_T_RES_ACK;
 		USBFSCTX.endpoints[3].busy = 1;
@@ -207,10 +212,9 @@ void HandleDataOut( struct _USBState *ctx, int endp, uint8_t *data, int len )
 			}
 		}
 	}
-
-	if( endp == 2 )
+	else if ( endp == 2 )
 	{
-		if( uart_enabled )
+		if ( uart_enabled )
 		{
 			if( cdc.tx_stop )
 			{
@@ -246,11 +250,32 @@ void HandleDataOut( struct _USBState *ctx, int endp, uint8_t *data, int len )
 			cdc.tx_remain += USBFS->RX_LEN;
 		}
 	}
+	else if ( endp == EP_DAP_RECV )
+	{
+
+		if ( received )
+		{
+			USBFS_SendNAK( EP_DAP_RECV, 0 );
+			return;
+		}
+
+		if ( data[0] == ID_DAP_TransferAbort )
+		{
+			DAP_TransferAbort = 1;
+			USBFS_SendNAK( EP_DAP_RECV, 0 );
+			return;
+		}
+
+		fast_memcpy( scratch, data, len );
+
+		received = true;
+	}
 }
 
 int HandleSetupCustom( struct _USBState *ctx, int setup_code )
 {
 	int ret = -1;
+
 	if ( ctx->USBFS_SetupReqType & USB_REQ_TYP_CLASS )
 	{
 		switch ( setup_code )
@@ -280,9 +305,16 @@ int HandleSetupCustom( struct _USBState *ctx, int setup_code )
 				break;
 		}
 	}
-	else if( ctx->USBFS_SetupReqType & USB_REQ_TYP_VENDOR )
+	else if ( ( ctx->USBFS_SetupReqType & USB_REQ_TYP_VENDOR ) &&
+			  ( setup_code == MS_VENDOR_CODE ) && ( ctx->USBFS_IndexValue >> 16 ) == 7 )
 	{
-		// Vendor request
+		ctx->pCtrlPayloadPtr = (uint8_t *)&msos20_descriptor;
+		int max = sizeof( msos20_descriptor );
+		return ctx->USBFS_SetupReqLen < max ? ctx->USBFS_SetupReqLen : max;
+	}
+	else if ( ctx->USBFS_SetupReqType & USB_REQ_TYP_VENDOR )
+	{
+	   VendorCommand((void *)CTRL0BUFF, 2);
 	}
 	else
 	{
@@ -333,7 +365,7 @@ int HandleHidUserGetReportSetup( struct _USBState * ctx, tusb_control_request_t 
 		}
 	}
 	case 0xe2: // Copy the printf debug buffer out of DMDATA0.
-		memcpy( scratch, (char*)DMDATA0, 8 );
+		fast_memcpy( scratch, (char*)DMDATA0, 8 );
 		ctx->pCtrlPayloadPtr = scratch;
 		*DMDATA0 = 0;
 		return 8;
@@ -369,18 +401,34 @@ void HandleHidUserReportOutComplete( struct _USBState * ctx )
 	return;
 }
 
-__USBFS_FUN_ATTRIBUTE
-void process_cdc()
+static void process_cdc()
 {
 	uart_process_tx( &cdc );
 	uart_process_rx( &cdc );
+}
+
+__USBFS_FUN_ATTRIBUTE
+static void dap_process( void )
+{
+	if ( !received ) return;
+
+	if ( USBFSCTX.endpoints[EP_DAP_SEND].busy ) return;
+
+	void *const resp = (void *)USBFSCTX.ep_buffers[EP_DAP_SEND];
+
+	const uint32_t sz = DAP_ProcessCommand( scratch, resp );
+	const size_t length = sz & 0xFFFF;
+
+	received = false;
+
+	(void)USBFS_SendEndpointNEW( EP_DAP_SEND, resp, length, false );
 }
 
 // Can work without this attribute (without being in RAM)
 // This frees ~4K of RAM, but maybe makes process slower(?)
 // Needs testing, currently leaving it like this. Preliminary testing shows negligible difference
 // 240K flashed to CH570 is 14.6s vs 16.6s
-__USBFS_FUN_ATTRIBUTE
+// __USBFS_FUN_ATTRIBUTE
 static __attribute__((noreturn)) void processLoop()
 {
 	while(1)
@@ -437,7 +485,7 @@ static __attribute__((noreturn)) void processLoop()
 				len = len >= DEF_USBD_UEP0_SIZE ? DEF_USBD_UEP0_SIZE : len;
 
 				uint8_t * ctrl0buff = CTRL0BUFF;
-				memcpy( ctrl0buff, ctx->pCtrlPayloadPtr, len );
+				fast_memcpy( ctrl0buff, ctx->pCtrlPayloadPtr, len );
 				ctx->pCtrlPayloadPtr += len;
 
 				UEP_CTRL_LEN(0) = len;
@@ -463,7 +511,9 @@ static __attribute__((noreturn)) void processLoop()
 			USBFS_SendEndpoint( USB_EP_TX, 8 /* data length */ );
 		}
 
-		if( uart_enabled && tty_opened ) process_cdc();
+		if ( uart_enabled && tty_opened ) process_cdc();
+
+		dap_process();
 	}
 }
 
@@ -474,6 +524,8 @@ void setup_uart_gpio()
 	funDigitalWrite( UART_TX_PIN, 0 );
 	funPinMode( UART_RX_PIN, GPIO_ModeIN_PU );
 	funPinMode( UART_TX_PIN, GPIO_ModeOut_PP_5mA );
+	R16_PIN_ALTERNATE_H &= ~(7 | 7 << 3);
+	R16_PIN_ALTERNATE_H |= UART_ALT_FUNC | (UART_ALT_FUNC << 3);
 #if defined(UART_DTR_PIN) && UART_DTR_PIN
 	funDigitalWrite( UART_DTR_PIN, 0 );
 	funPinMode( UART_DTR_PIN, GPIO_CFGLR_OUT_2Mhz_PP );
@@ -567,8 +619,9 @@ int main()
 
 	USBFSSetup();
 
+	DAP_Setup();
+
 	funDigitalWrite( LED, LED_ON_POLARITY );
 
 	processLoop();
 }
-
