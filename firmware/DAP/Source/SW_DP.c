@@ -93,7 +93,7 @@ void SWJ_Sequence (uint32_t count, const uint8_t *data) {
 //   swdi:   pointer to SWDIO captured data
 //   return: none
 #if (DAP_SWD != 0)
-__attribute__((section(".srodata")))
+__attribute__((section(".srodata"),noinline))
 void SWD_Sequence (uint32_t info, const uint8_t *swdo, uint8_t *swdi) {
   uint32_t val;
   uint32_t bit;
@@ -265,12 +265,12 @@ static uint8_t SWD_Transfer##speed (uint32_t request, uint32_t *data) {         
 
 #undef  PIN_DELAY
 #define PIN_DELAY() PIN_DELAY_FAST()
-__attribute__((section(".srodata")))
+__attribute__((section(".srodata"),noinline))
 SWD_TransferFunction(Fast)
 
 #undef  PIN_DELAY
 #define PIN_DELAY() PIN_DELAY_SLOW(DAP_Data.clock_delay)
-__attribute__((section(".srodata")))
+__attribute__((section(".srodata"),noinline))
 SWD_TransferFunction(Slow)
 
 
@@ -278,7 +278,7 @@ SWD_TransferFunction(Slow)
 //   request: A[3:2] RnW APnDP
 //   data:    DATA[31:0]
 //   return:  ACK[2:0]
-__attribute__((section(".srodata")))
+__attribute__((section(".srodata"),noinline))
 uint8_t  SWD_Transfer(uint32_t request, uint32_t *data) {
   if (DAP_Data.fast_clock) {
     return SWD_TransferFast(request, data);
