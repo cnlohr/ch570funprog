@@ -9,7 +9,7 @@ DAPLINK ?= DAP
 ADDITIONAL_C_FILES += $(filter-out $(TARGET).c, $(wildcard *.c))
 ADDITIONAL_C_FILES += $(CH32FUN)/../extralibs/fsusb.c
 ADDITIONAL_C_FILES += $(wildcard $(DAPLINK)/Source/*.c)
-EXTRA_CFLAGS := -I$(DAPLINK)/Include
+EXTRA_CFLAGS := -I$(DAPLINK)/Include -I$(CH32FUN)/../minichlink/funprog
 include $(CH32FUN)/ch32fun.mk
 
 install_udev_rules : 

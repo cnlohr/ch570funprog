@@ -30,10 +30,10 @@ void enable_uart(uint8_t on);
 
 #include "funprog_config.h"
 #include "funprog_port.h"
-#include "../ch32fun/minichlink/funprog/funprog_rvswdio.h"
+#include "funprog_rvswdio.h"
 #include "bitbang_rvswdio_ch57x.h"
-#include "../ch32fun/minichlink/funprog/funprog_ch5xx.h"
-#include "../ch32fun/minichlink/funprog/funprog_logic.h"
+#include "funprog_ch5xx.h"
+#include "funprog_logic.h"
 
 #if defined(HW_VERSION) && HW_VERSION==1
 #define UART_TX_PIN          PA3
@@ -407,7 +407,6 @@ static void process_cdc()
 	uart_process_rx( &cdc );
 }
 
-__USBFS_FUN_ATTRIBUTE
 static void dap_process( void )
 {
 	if ( !received ) return;
@@ -586,10 +585,27 @@ void SysTick_Handler(void)
 	millis_cnt++;
 }
 
+struct usb_string_descriptor_struct string3 = {
+	SERIAL_LEN,
+	3,
+	{ 'f', 'u', 'n', '5', '7', '0', '_' }
+};
+
 int main()
 {
 	SystemInit();
 	systick_init();
+
+	uint16_t * sn = &string3.wString[7];
+	for( int i = 0; i < 6; i++ )
+	{
+		uint32_t macv = ((const uint8_t*)ROM_CFG_MAC_ADDR)[i];
+		uint32_t v = macv>>4;
+		sn[0] = (v < 10) ? (v+'0') : (v+'W'); // to hex
+		v = macv & 0xf;
+		sn[1] = (v < 10) ? (v+'0') : (v+'W'); // to hex
+		sn+=2;
+	}
 
 	Delay_Ms(10);
 

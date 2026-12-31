@@ -34,7 +34,7 @@
 #define FUSB_USB_REV 0x0007
 #define FUSB_STR_MANUFACTURER u"ch32fun"
 #define FUSB_STR_PRODUCT      u"ch570 funprog"
-#define FUSB_STR_SERIAL       u"007"
+#define SERIAL_LEN            40
 #define STR_INTERFACE         u"CMSIS-DAP"
 
 //Taken from http://www.usbmadesimple.co.uk/ums_ms_desc_dev.htm
@@ -274,11 +274,7 @@ const static struct usb_string_descriptor_struct string2 __attribute__((section(
 	3,
 	FUSB_STR_PRODUCT
 };
-const static struct usb_string_descriptor_struct string3 __attribute__((section(".rodata")))  = {
-	sizeof(FUSB_STR_SERIAL),
-	3,
-	FUSB_STR_SERIAL
-};
+extern struct usb_string_descriptor_struct string3;
 const static struct usb_string_descriptor_struct string4 __attribute__( ( section( ".rodata" ) ) ) = {
 	sizeof( STR_INTERFACE ),
 	3,
@@ -349,7 +345,7 @@ const static struct descriptor_list_struct
 	{ 0x00000300, (const uint8_t *)&string0, 4 },
 	{ 0x04090301, (const uint8_t *)&string1, string1.bLength },
 	{ 0x04090302, (const uint8_t *)&string2, string2.bLength },
-	{ 0x04090303, (const uint8_t *)&string3, string3.bLength },
+	{ 0x04090303, (const uint8_t *)&string3, SERIAL_LEN },
 	{ 0x04090304, (const uint8_t *)&string4, sizeof( STR_INTERFACE ) },
 };
 #define DESCRIPTOR_LIST_ENTRIES ((sizeof(descriptor_list))/(sizeof(struct descriptor_list_struct)) )
