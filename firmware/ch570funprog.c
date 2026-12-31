@@ -588,7 +588,7 @@ void SysTick_Handler(void)
 struct usb_string_descriptor_struct string3 = {
 	SERIAL_LEN,
 	3,
-	{ 'f', 'u', 'n', '5', '7', '0', '_' }
+	{ 'f', 'u', 'n', '5', '7', '0', '_', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 };
 
 int main()
